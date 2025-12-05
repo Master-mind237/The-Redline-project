@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redline Login</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="login-container">
+    <h2>Redline Login</h2>
+    <form id="loginForm">
+        <input type="email" id="email" placeholder="Email Address" required pattern=".+@(gmail\.com|icloud\.com)">
+        <input type="password" placeholder="Password" required>
+        <select id="accountType" required>
+            <option value="" disabled selected>Select Account Type</option>
+            <option value="customer">Customer</option>
+            <option value="admin">Admin</option>
+        </select>
+        <button type="submit">Login</button>
+    </form>
+</div>
+
+<script>
+document.getElementById("loginForm").addEventListener("submit", function(e) {
+    e.preventDefault();
+
+    const email = document.getElementById("email").value.trim();
+    const accountType = document.getElementById("accountType").value;
+
+    if (!email || !accountType) {
+        alert("Please fill in all fields.");
+        return;
+    }
+
+    // Save login info in localStorage
+    localStorage.setItem("email", email);
+    localStorage.setItem("accountType", accountType);
+
+    // Add to users array in localStorage if not already there
+    let users = JSON.parse(localStorage.getItem("users")) || [];
+    if (!users.some(u => u.email === email)) {
+        users.push({ email: email, type: accountType, premium: false });
+        localStorage.setItem("users", JSON.stringify(users));
+    }
+
+   // Redirect based on account type
+if (accountType === "customer") {
+    window.location.href = "customer-translation.html"; // changed from customer-dashboard.html
+} else if (accountType === "admin") {
+    window.location.href = "admin-dashboard.html";
+}
+
+});
+</script>
+</body>
+</html>

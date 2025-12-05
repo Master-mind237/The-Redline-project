@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redline Customer Translator</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    margin: 0;
+    display: flex;
+    min-height: 100vh;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 200px;
+    background: #b30000;
+    color: white;
+    padding-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.sidebar button {
+    background: white;
+    color: #b30000;
+    border: none;
+    padding: 10px;
+    margin: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.sidebar button:hover {
+    background: #ff4d4d;
+    color: white;
+}
+
+/* Main content */
+.container {
+    flex: 1;
+    padding: 20px;
+}
+textarea {
+    width: 100%;
+    height: 150px;
+    margin-bottom: 15px;
+    padding: 10px;
+    font-size: 14px;
+}
+
+/* Navbar */
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #b30000;
+    color: white;
+    padding: 10px 20px;
+}
+.navbar button {
+    background: white;
+    color: #b30000;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.navbar button:hover {
+    background: #ff4d4d;
+    color: white;
+}
+
+/* Drag & Drop box */
+#fileDropArea {
+    border: 2px dashed #b30000;
+    border-radius: 10px;
+    padding: 30px;
+    text-align: center;
+    margin-bottom: 15px;
+    cursor: pointer;
+    color: #b30000;
+}
+#fileDropArea.dragover {
+    background: #ffcccc;
+}
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+    <select id="menu">
+    <option value="menu">menu</option>
+    <option value="Show Highlighted Terms">Show Highlighted Terms</option>
+    <option value="Edit">Edit</option>
+    <option value="Save">save</option>
+</select>
+</div>
+
+<!-- Main content -->
+<div class="container">
+    <!-- Navbar -->
+    <div class="navbar">
+        <span id="userDisplay"></span>
+        <div>
+            <button onclick="goToDashboard()">Dashboard</button>
+            <button onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <h2>Customer Translation Center</h2>
+
+    <!-- Drag & Drop / File Upload -->
+    <div id="fileDropArea">Drag & Drop your file here or click to upload</div>
+    <input type="file" id="fileInput" style="display:none;">
+
+    <!-- Text Input -->
+    <textarea id="inputText" placeholder="Enter text here..."></textarea>
+
+    <select id="languageSelect">
+        <option value="english">English</option>
+        <option value="french">French</option>
+    </select>
+    <button class="translate-btn" onclick="translateText()">Translate</button>
+
+    <h3>Translated Output:</h3>
+    <textarea id="outputText" readonly></textarea>
+</div>
+
+<script>
+    // --------------------------
+    // Customer Page Protection
+    // --------------------------
+    let email = localStorage.getItem("email");
+    let type = localStorage.getItem("accountType");
+    if (!email || type !== "customer") {
+        alert("Only customers can access this page.");
+        window.location.href = "login.html";
+    }
+    document.getElementById("userDisplay").textContent = email;
+
+    // --------------------------
+    // Logout
+    // --------------------------
+    function logout() {
+        localStorage.removeItem("email");
+        localStorage.removeItem("accountType");
+        window.location.href = "login.html";
+    }
+
+    // --------------------------
+    // Go to Customer Dashboard
+    // --------------------------
+    function goToDashboard() {
+        window.location.href = "customer-dashboard.html";
+    }
+
+    // --------------------------
+    // Drag & Drop / File Upload
+    // --------------------------
+    const fileDropArea = document.getElementById("fileDropArea");
+    const fileInput = document.getElementById("fileInput");
+    const inputText = document.getElementById("inputText");
+
+    fileDropArea.addEventListener("click", () => fileInput.click());
+    fileDropArea.addEventListener("dragover", e => {
+        e.preventDefault();
+        fileDropArea.classList.add("dragover");
+    });
+    fileDropArea.addEventListener("dragleave", e => {
+        e.preventDefault();
+        fileDropArea.classList.remove("dragover");
+    });
+    fileDropArea.addEventListener("drop", e => {
+        e.preventDefault();
+        fileDropArea.classList.remove("dragover");
+        handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener("change", e => handleFiles(e.target.files));
+
+    function handleFiles(files) {
+        if (files.length === 0) return;
+        const file = files[0];
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            inputText.value = e.target.result;
+        }
+        reader.readAsText(file);
+    }
+
+    // --------------------------
+    // Side Menu Functions
+    // --------------------------
+    function showHighlighted() {
+        const riskyWords = ["payment", "liability", "termination", "fees"];
+        let text = inputText.value;
+        riskyWords.forEach(word => {
+            let regex = new RegExp("\\b" + word + "\\b", "gi");
+            text = text.replace(regex, `**${word.toUpperCase()}**`);
+        });
+        document.getElementById("outputText").value = text;
+    }
+
+    function editTranslation() {
+        document.getElementById("outputText").removeAttribute("readonly");
+    }
+
+    function saveTranslation() {
+        const translations = JSON.parse(localStorage.getItem("translationHistory")) || [];
+        translations.push({
+            email: email,
+            text: document.getElementById("outputText").value,
+            language: document.getElementById("languageSelect").value
+        });
+        localStorage.setItem("translationHistory", JSON.stringify(translations));
+        alert("Translation saved!");
+        document.getElementById("outputText").setAttribute("readonly", true);
+    }
+
+    // --------------------------
+    // Translate Button (simple mock)
+    // --------------------------
+    function translateText() {
+        const input = document.getElementById("inputText").value;
+        const language = document.getElementById("languageSelect").value;
+        // Simple placeholder: just reverse text for demonstration
+        document.getElementById("outputText").value = input.split("").reverse().join("");
+    }
+</script>
+</body>
+</html>

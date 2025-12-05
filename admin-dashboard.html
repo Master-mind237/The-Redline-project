@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redline Admin Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ccc; padding: 10px; text-align: left; }
+    th { background: #b30000; color: white; }
+    .btn { padding: 5px 10px; border: none; border-radius: 5px; cursor: pointer; }
+    .delete-btn { background: #ff4d4d; color: white; }
+    .delete-btn:hover { background: #800000; }
+    .premium-btn { background: gold; color: black; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="navbar">
+    <div>Redline — Admin Dashboard</div>
+    <div>
+        <span id="userDisplay"></span>
+        <button onclick="logout()">Logout</button>
+    </div>
+</div>
+
+<div class="container">
+    <h2>Welcome, <span id="adminName"></span>!</h2>
+
+    <h3>Registered Users</h3>
+    <table id="usersTable">
+        <tr>
+            <th>Email</th>
+            <th>Type</th>
+            <th>Premium</th>
+            <th>Actions</th>
+        </tr>
+    </table>
+
+    <h3>All Customer Translations</h3>
+    <table id="translationsTable">
+        <tr>
+            <th>Email</th>
+            <th>Text</th>
+            <th>Language</th>
+            <th>Actions</th>
+        </tr>
+    </table>
+
+    <h3>Risk Report Summary</h3>
+<table id="riskReportTable">
+    <tr>
+        <th>Risky Term</th>
+        <th>Occurrences</th>
+    </tr>
+</table>
+
+<button onclick="downloadRiskReportPDF()" style="margin-top:10px; padding:8px 12px; background:#b30000; color:white; border:none; border-radius:5px; cursor:pointer;">
+    Download Risk Report PDF
+</button>
+
+</div>
+
+<script src="js/script.js"></script>
+<script>
+    // -----------------------------
+    // Admin Page Protection
+    // -----------------------------
+    let email = localStorage.getItem("email");
+    let type = localStorage.getItem("accountType");
+    if (!email || type !== "admin") {
+        alert("Only admins can access this page.");
+        window.location.href = "login.html";
+    }
+
+    document.getElementById("userDisplay").textContent = email + " (Admin)";
+    document.getElementById("adminName").textContent = email.split('@')[0];
+
+    // -----------------------------
+    // Load Users
+    // -----------------------------
+    function loadUsers() {
+        const usersTable = document.getElementById("usersTable");
+        let users = JSON.parse(localStorage.getItem("users")) || [];
+
+        // Remove all rows except header
+        usersTable.innerHTML = `<tr>
+            <th>Email</th><th>Type</th><th>Premium</th><th>Actions</th>
+        </tr>`;
+
+        users.forEach((user, index) => {
+            let row = usersTable.insertRow();
+            row.insertCell(0).innerText = user.email;
+            row.insertCell(1).innerText = user.type;
+            row.insertCell(2).innerText = user.premium ? "Yes" : "No";
+            let actionsCell = row.insertCell(3);
+            actionsCell.innerHTML = `
+                <button class="btn delete-btn" onclick="deleteUser(${index})">Delete</button>
+                ${!user.premium && user.type === 'customer' ? `<button class="btn premium-btn" onclick="makePremium(${index})">Make Premium</button>` : ''}
+            `;
+        });
+    }
+
+    // -----------------------------
+    // Load Translations
+    // -----------------------------
+    function loadTranslations() {
+        const table = document.getElementById("translationsTable");
+        let translations = JSON.parse(localStorage.getItem("translationHistory")) || [];
+
+        // Clear all except header
+        table.innerHTML = `<tr>
+            <th>Email</th><th>Text</th><th>Language</th><th>Actions</th>
+        </tr>`;
+
+        translations.forEach((item, index) => {
+            let row = table.insertRow();
+            row.insertCell(0).innerText = item.email || "Unknown";
+            row.insertCell(1).innerText = item.text;
+            row.insertCell(2).innerText = item.language;
+            let actionsCell = row.insertCell(3);
+            actionsCell.innerHTML = `<button class="btn delete-btn" onclick="deleteTranslation(${index})">Delete</button>`;
+        });
+    }
+
+    // -----------------------------
+    // Delete User
+    // -----------------------------
+    function deleteUser(index) {
+        let users = JSON.parse(localStorage.getItem("users")) || [];
+        if (confirm(`Delete user ${users[index].email}?`)) {
+            users.splice(index, 1);
+            localStorage.setItem("users", JSON.stringify(users));
+            loadUsers();
+        }
+    }
+
+    // -----------------------------
+    // Make Premium
+    // -----------------------------
+    function makePremium(index) {
+        let users = JSON.parse(localStorage.getItem("users")) || [];
+        users[index].premium = true;
+        localStorage.setItem("users", JSON.stringify(users));
+        alert(`${users[index].email} is now a Premium user!`);
+        loadUsers();
+    }
+
+    // -----------------------------
+    // Delete Translation
+    // -----------------------------
+    function deleteTranslation(index) {
+        let translations = JSON.parse(localStorage.getItem("translationHistory")) || [];
+        translations.splice(index, 1);
+        localStorage.setItem("translationHistory", JSON.stringify(translations));
+        loadTranslations();
+    }
+
+    // -----------------------------
+    // Initialize
+    // -----------------------------
+    loadUsers();
+    loadTranslations();
+     // --------------------------
+    // Logout
+    // --------------------------
+    function logout() {
+        localStorage.removeItem("email");
+        localStorage.removeItem("accountType");
+        window.location.href = "login.html";
+    }
+</script>
+</body>
+</html>

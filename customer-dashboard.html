@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redline Customer Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+    ul { list-style-type: none; padding: 0; }
+    li { margin-bottom: 15px; }
+    .delete-btn { background: #ff4d4d; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; margin-top: 5px; }
+    .delete-btn:hover { background: #b30000; }
+    .premium { background: gold; color: black; padding: 5px 10px; border-radius: 5px; font-weight: bold; margin-left:10px; }
+</style>
+</head>
+<body>
+
+<div class="navbar">
+    <div>Redline — Customer Dashboard</div>
+    <div>
+        <span id="userDisplay"></span>
+        <button onclick="logout()">Logout</button>
+    </div>
+</div>
+
+<div class="container">
+    <h2>Welcome, <span id="customerName"></span>!</h2>
+
+    <div>
+        <button onclick="goToTranslator()" style="margin-bottom:20px;">Go to Translation Page</button>
+        <button onclick="downloadPDF()" style="margin-bottom:20px; margin-left:10px;">Download History PDF</button>
+        <span id="premiumStatus"></span>
+    </div>
+
+    <h3>Your Translation History:</h3>
+    <div id="historyContainer">
+        <p>No translations yet.</p>
+    </div>
+</div>
+
+<script src="js/script.js"></script>
+<script>
+    // -----------------------------
+    // Customer Page Protection
+    // -----------------------------
+    let email = localStorage.getItem("email");
+    let type = localStorage.getItem("accountType");
+    if (!email || type !== "customer") {
+        alert("Only customers can access the dashboard.");
+        window.location.href = "login.html";
+    }
+
+    document.getElementById("userDisplay").textContent = email + " (Customer)";
+    document.getElementById("customerName").textContent = email.split('@')[0];
+
+    // -----------------------------
+    // Premium Status
+    // -----------------------------
+    let premium = localStorage.getItem("premium") === "true";
+    const premiumSpan = document.getElementById("premiumStatus");
+    if (premium) {
+        premiumSpan.innerHTML = '<span class="premium">Premium User</span>';
+    } else {
+        premiumSpan.innerHTML = '<button onclick="unlockPremium()" class="premium">Upgrade to Premium</button>';
+    }
+
+    function unlockPremium() {
+        if (confirm("Upgrade to Premium? You will unlock longer translations and advanced features.")) {
+            localStorage.setItem("premium", "true");
+            location.reload();
+        }
+    }
+
+    // -----------------------------
+    // Go to Translator
+    // -----------------------------
+    function goToTranslator() {
+        window.location.href = "customer-translation.html";
+    }
+
+    // -----------------------------
+    // Load Translation History
+    // -----------------------------
+    function loadHistory() {
+        const historyContainer = document.getElementById("historyContainer");
+        const history = JSON.parse(localStorage.getItem("translationHistory")) || [];
+
+        if (history.length === 0) {
+            historyContainer.innerHTML = "<p>No translations yet.</p>";
+            return;
+        }
+
+        let html = "<ul>";
+        history.reverse().forEach((item, index) => {
+            let riskyWords = ["payment", "liability", "termination", "fees"];
+            let highlightedText = item.text;
+            riskyWords.forEach(word => {
+                let regex = new RegExp("\\b" + word + "\\b", "gi");
+                highlightedText = highlightedText.replace(regex, `<span style="color:red;font-weight:bold">${word}</span>`);
+            });
+
+            html += `<li>
+                        <strong>Text:</strong> ${highlightedText}<br>
+                        <strong>Language:</strong> ${item.language}<br>
+                        <button class="delete-btn" onclick="deleteTranslation(${history.length - 1 - index})">Delete</button>
+                     </li><hr>`;
+        });
+        html += "</ul>";
+        historyContainer.innerHTML = html;
+    }
+
+    loadHistory();
+
+    // -----------------------------
+    // Delete Translation
+    // -----------------------------
+    function deleteTranslation(index) {
+        let history = JSON.parse(localStorage.getItem("translationHistory")) || [];
+        history.splice(index, 1);
+        localStorage.setItem("translationHistory", JSON.stringify(history));
+        loadHistory();
+    }
+
+    // -----------------------------
+    // Download PDF with Red Highlights
+    // -----------------------------
+    async function downloadPDF() {
+        const history = JSON.parse(localStorage.getItem("translationHistory")) || [];
+        if (history.length === 0) {
+            alert("No translations to download.");
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        let y = 10;
+
+        const riskyWords = ["payment", "liability", "termination", "fees"];
+
+        history.forEach(item => {
+            let lines = item.text.split("\n");
+            lines.forEach(line => {
+                let x = 10;
+                let words = line.split(" ");
+                words.forEach(word => {
+                    let isRisk = riskyWords.some(rw => rw.toLowerCase() === word.toLowerCase());
+                    doc.setTextColor(isRisk ? 255 : 0, isRisk ? 0 : 0, 0); // red for risky
+                    doc.text(word + " ", x, y);
+                    x += doc.getTextWidth(word + " ");
+                });
+                y += 10;
+                if (y > 280) { doc.addPage(); y = 10; }
+            });
+            y += 5;
+            doc.setTextColor(0,0,0);
+            doc.text(`Language: ${item.language}`, 10, y);
+            y += 15;
+            if (y > 280) { doc.addPage(); y = 10; }
+        });
+
+        doc.save("translation_history.pdf");
+    }
+     // --------------------------
+    // Logout
+    // --------------------------
+    function logout() {
+        localStorage.removeItem("email");
+        localStorage.removeItem("accountType");
+        window.location.href = "login.html";
+    }
+</script>
+</body>
+</html>
